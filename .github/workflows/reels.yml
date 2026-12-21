@@ -1,0 +1,58 @@
+
+name: Create and publish Facebook Reels
+
+on:
+  # Lima kali sehari WIB
+  schedule:
+    - cron: "15 1,4,7,10,13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: facebook-reels-daily
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+      PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+      FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+      FB_PAGE_ACCESS_TOKEN: ${{ secrets.FB_PAGE_ACCESS_TOKEN }}
+      FB_GRAPH_VERSION: ${{ vars.FB_GRAPH_VERSION }}
+      CLIPS_PER_RUN: "1"
+      CLIP_SECONDS: "25"
+      PUBLISH: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt
+
+      - name: Generate and publish Reels
+        run: python main.py
+
+      - name: Save generated videos as artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: facebook-reels-${{ github.run_number }}
+          path: output/*.mp4
+          if-no-files-found: ignore
+          retention-days: 3
