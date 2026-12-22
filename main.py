@@ -295,7 +295,7 @@ def render_reel(
         "x=(w-text_w)/2:"
 "y=(h-text_h)/2+40:"
 "alpha='min(1\\,max(0\\,(t-2)/1.5))'"
-
+    )
     run([
         "ffmpeg",
         "-y",
