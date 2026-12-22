@@ -30,9 +30,7 @@ FB_PAGE_ACCESS_TOKEN = os.getenv(
 
 FB_GRAPH_VERSION = os.getenv("FB_GRAPH_VERSION", "v27.0").strip()
 
-# Jangan diubah menjadi true sebelum pengujian selesai
 PUBLISH = os.getenv("PUBLISH", "false").lower() == "true"
-
 CLIP_SECONDS = int(os.getenv("CLIP_SECONDS", "25"))
 
 OUTPUT_DIR = Path("output")
@@ -40,7 +38,7 @@ WORK_DIR = Path("work")
 
 
 # ==================================
-# PILIHAN VIDEO ISLAMI
+# VIDEO ISLAMI
 # ==================================
 
 QUERIES = [
@@ -59,26 +57,11 @@ QUERIES = [
 ]
 
 ISLAMIC_TERMS = [
-    "kaaba",
-    "kabah",
-    "mecca",
-    "makkah",
-    "masjid",
-    "mosque",
-    "muslim",
-    "islam",
-    "quran",
-    "koran",
-    "prayer",
-    "praying",
-    "prayer",
-    "medina",
-    "nabawi",
-    "pilgrim",
-    "pilgrimage",
-    "tawaf",
-    "ramadan",
-    "worship",
+    "kaaba", "kabah", "mecca", "makkah",
+    "masjid", "mosque", "muslim", "islam",
+    "quran", "koran", "prayer", "praying",
+    "medina", "nabawi", "pilgrim",
+    "pilgrimage", "tawaf", "ramadan", "worship",
 ]
 
 
@@ -108,7 +91,7 @@ HASHTAGS = (
 
 
 # ==================================
-# PEMERIKSAAN
+# PEMERIKSAAN PENGATURAN
 # ==================================
 
 def check_config() -> None:
@@ -168,9 +151,9 @@ def is_islamic_video(item: dict[str, Any]) -> bool:
 
     tags = str(item.get("tags", "")).lower()
 
-    title = str(item.get("pageURL", "")).lower()
-
-    description = tags + " " + title
+    description = (
+        tags + " " + str(item.get("pageURL", "")).lower()
+    )
 
     return any(
         term in description
@@ -189,12 +172,7 @@ def pixabay_candidates(
     results: list[dict[str, Any]] = []
     seen: set[str] = set()
 
-    queries = random.sample(
-        QUERIES,
-        len(QUERIES)
-    )
-
-    for query in queries:
+    for query in random.sample(QUERIES, len(QUERIES)):
 
         response = session.get(
             "https://pixabay.com/api/videos/",
@@ -211,12 +189,9 @@ def pixabay_candidates(
 
         response.raise_for_status()
 
-        hits = response.json().get("hits", [])
-
-        for item in hits:
+        for item in response.json().get("hits", []):
 
             video_id = str(item.get("id", ""))
-
             duration = int(item.get("duration", 0))
 
             videos = item.get("videos", {})
@@ -235,7 +210,6 @@ def pixabay_candidates(
             ):
                 continue
 
-            # Tolak video yang tidak mempunyai kata kunci Islami
             if not is_islamic_video(item):
                 continue
 
@@ -265,7 +239,7 @@ def get_candidate() -> dict[str, Any]:
     if not candidates:
         raise RuntimeError(
             "Tidak menemukan video Islami yang sesuai. "
-            "Coba jalankan kembali nanti."
+            "Silakan jalankan kembali nanti."
         )
 
     return random.choice(candidates)
@@ -306,7 +280,7 @@ def download_video(
 
 
 # ==================================
-# DURASI VIDEO
+# MEMBACA DURASI VIDEO
 # ==================================
 
 def duration_of(path: Path) -> float:
@@ -323,19 +297,17 @@ def duration_of(path: Path) -> float:
 
 
 # ==================================
-# MEMBERSIHKAN TEKS
+# MEMBERSIHKAN TULISAN
 # ==================================
 
 def clean_quote(quote: str) -> str:
 
     quote = unicodedata.normalize("NFC", quote)
 
-    # Menghilangkan karakter kontrol dan karakter tersembunyi
     quote = "".join(
         char
         for char in quote
         if unicodedata.category(char)[0] != "C"
-        or char in "\n\t"
     )
 
     quote = re.sub(r"\s+", " ", quote).strip()
@@ -344,7 +316,7 @@ def clean_quote(quote: str) -> str:
 
 
 # ==================================
-# MEMBUAT VIDEO REELS
+# MEMBUAT TAMPILAN REELS
 # ==================================
 
 def render_reel(
@@ -355,10 +327,7 @@ def render_reel(
 
     duration = duration_of(source)
 
-    clip_len = min(
-        CLIP_SECONDS,
-        int(duration)
-    )
+    clip_len = min(CLIP_SECONDS, int(duration))
 
     if clip_len < 10:
         raise RuntimeError(
@@ -370,7 +339,6 @@ def render_reel(
         max(0, int(duration) - clip_len)
     )
 
-    # Bersihkan tulisan sebelum dimasukkan ke video
     quote = clean_quote(quote)
 
     text_file = WORK_DIR / "overlay.txt"
@@ -378,7 +346,7 @@ def render_reel(
     wrapped = "\n".join(
         textwrap.wrap(
             quote,
-            width=25,
+            width=23,
             break_long_words=False
         )
     )
@@ -392,36 +360,44 @@ def render_reel(
         "scale=1080:1920:force_original_aspect_ratio=increase,"
         "crop=1080:1920,"
 
-        # Kotak transparan hijau gelap
-        "drawbox=x=75:y=520:w=930:h=850:"
-        "color=0x07131D@0.68:t=fill,"
+        # Panel transparan
+        "drawbox="
+        "x=90:y=510:w=900:h=900:"
+        "color=0x07131D@0.72:t=fill,"
 
         # Judul emas
         "drawtext="
         "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
         "text='RENUNGAN ISLAMI':"
         "fontcolor=0xF5D27A:"
-        "fontsize=48:"
+        "fontsize=56:"
+        "borderw=2:"
+        "bordercolor=black@0.4:"
         "x=(w-text_w)/2:"
-        "y=650:"
-        "alpha='min(1\\,max(0\\,(t-0.5)/1.2))',"
+        "y=650,"
 
-        # Renungan putih, baris rata tengah
+        # Garis emas
+        "drawbox="
+        "x=300:y=755:w=480:h=3:"
+        "color=0xF5D27A@0.9:t=fill,"
+
+        # Tulisan renungan
         "drawtext="
-        "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
+        "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
         f"textfile='{text_file.resolve()}':"
         "expansion=none:"
         "text_align=center:"
         "fontcolor=white:"
-        "fontsize=49:"
-        "line_spacing=24:"
+        "fontsize=55:"
+        "line_spacing=30:"
         "fix_bounds=true:"
+        "borderw=1:"
+        "bordercolor=black@0.5:"
         "shadowcolor=black@0.6:"
         "shadowx=2:"
         "shadowy=2:"
         "x=(w-text_w)/2:"
-        "y=(h-text_h)/2+40:"
-        "alpha='min(1\\,max(0\\,(t-2)/1.5))'"
+        "y=835"
     )
 
     try:
@@ -554,7 +530,6 @@ def main() -> None:
     )
 
     source = WORK_DIR / f"source-{stamp}.mp4"
-
     output = OUTPUT_DIR / f"reel-{stamp}.mp4"
 
     print(
@@ -589,7 +564,6 @@ def main() -> None:
     )
 
     print(f"Video siap: {output}")
-
     print(f"Caption:\n{caption}")
 
     if PUBLISH:
