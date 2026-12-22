@@ -30,6 +30,7 @@ FB_PAGE_ACCESS_TOKEN = os.getenv(
 
 FB_GRAPH_VERSION = os.getenv("FB_GRAPH_VERSION", "v27.0").strip()
 
+# Tetap false untuk pengujian
 PUBLISH = os.getenv("PUBLISH", "false").lower() == "true"
 CLIP_SECONDS = int(os.getenv("CLIP_SECONDS", "25"))
 
@@ -38,7 +39,7 @@ WORK_DIR = Path("work")
 
 
 # ==================================
-# VIDEO ISLAMI
+# VIDEO ISLAMI CAMPURAN
 # ==================================
 
 QUERIES = [
@@ -91,15 +92,12 @@ HASHTAGS = (
 
 
 # ==================================
-# PEMERIKSAAN PENGATURAN
+# PEMERIKSAAN
 # ==================================
 
 def check_config() -> None:
-
     if not PIXABAY_API_KEY:
-        raise RuntimeError(
-            "Secret PIXABAY_API_KEY belum diisi."
-        )
+        raise RuntimeError("Secret PIXABAY_API_KEY belum diisi.")
 
     if PUBLISH:
         missing = [
@@ -117,13 +115,10 @@ def check_config() -> None:
             )
 
     if not 10 <= CLIP_SECONDS <= 60:
-        raise RuntimeError(
-            "CLIP_SECONDS harus 10 sampai 60."
-        )
+        raise RuntimeError("CLIP_SECONDS harus 10 sampai 60.")
 
 
 def run(command: list[str]) -> subprocess.CompletedProcess[str]:
-
     return subprocess.run(
         command,
         check=True,
@@ -133,7 +128,6 @@ def run(command: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def check_ffmpeg() -> None:
-
     for tool in ("ffmpeg", "ffprobe"):
         try:
             run([tool, "-version"])
@@ -148,12 +142,10 @@ def check_ffmpeg() -> None:
 # ==================================
 
 def is_islamic_video(item: dict[str, Any]) -> bool:
-
     tags = str(item.get("tags", "")).lower()
-
-    description = (
-        tags + " " + str(item.get("pageURL", "")).lower()
-    )
+    description = tags + " " + str(
+        item.get("pageURL", "")
+    ).lower()
 
     return any(
         term in description
@@ -173,7 +165,6 @@ def pixabay_candidates(
     seen: set[str] = set()
 
     for query in random.sample(QUERIES, len(QUERIES)):
-
         response = session.get(
             "https://pixabay.com/api/videos/",
             params={
@@ -190,10 +181,8 @@ def pixabay_candidates(
         response.raise_for_status()
 
         for item in response.json().get("hits", []):
-
             video_id = str(item.get("id", ""))
             duration = int(item.get("duration", 0))
-
             videos = item.get("videos", {})
 
             rendition = (
@@ -231,9 +220,7 @@ def pixabay_candidates(
 
 
 def get_candidate() -> dict[str, Any]:
-
     session = requests.Session()
-
     candidates = pixabay_candidates(session)
 
     if not candidates:
@@ -263,10 +250,7 @@ def download_video(
         response.raise_for_status()
 
         with destination.open("wb") as output:
-
-            for chunk in response.iter_content(
-                1024 * 1024
-            ):
+            for chunk in response.iter_content(1024 * 1024):
                 if chunk:
                     output.write(chunk)
 
@@ -284,7 +268,6 @@ def download_video(
 # ==================================
 
 def duration_of(path: Path) -> float:
-
     result = run([
         "ffprobe",
         "-v", "error",
@@ -301,7 +284,6 @@ def duration_of(path: Path) -> float:
 # ==================================
 
 def clean_quote(quote: str) -> str:
-
     quote = unicodedata.normalize("NFC", quote)
 
     quote = "".join(
@@ -310,9 +292,7 @@ def clean_quote(quote: str) -> str:
         if unicodedata.category(char)[0] != "C"
     )
 
-    quote = re.sub(r"\s+", " ", quote).strip()
-
-    return quote
+    return re.sub(r"\s+", " ", quote).strip()
 
 
 # ==================================
@@ -326,7 +306,6 @@ def render_reel(
 ) -> None:
 
     duration = duration_of(source)
-
     clip_len = min(CLIP_SECONDS, int(duration))
 
     if clip_len < 10:
@@ -341,29 +320,60 @@ def render_reel(
 
     quote = clean_quote(quote)
 
-    text_file = WORK_DIR / "overlay.txt"
+    # Pecah tulisan menjadi baris terpisah.
+    # Setiap baris dibuat menjadi file sendiri.
+    lines = textwrap.wrap(
+        quote,
+        width=25,
+        break_long_words=False,
+        break_on_hyphens=False
+    )
 
-    wrapped = "\n".join(
-        textwrap.wrap(
-            quote,
-            width=23,
-            break_long_words=False
+    if not lines:
+        raise RuntimeError("Tulisan renungan kosong.")
+
+    text_filters = []
+
+    # Posisi tulisan disesuaikan dengan jumlah baris.
+    line_height = 82
+    first_y = 850 + max(0, 5 - len(lines)) * 28
+
+    for index, line in enumerate(lines):
+
+        line_file = WORK_DIR / f"overlay_line_{index}.txt"
+
+        line_file.write_text(
+            line,
+            encoding="utf-8"
         )
-    )
 
-    text_file.write_text(
-        wrapped,
-        encoding="utf-8"
-    )
+        y_position = first_y + index * line_height
 
-    vf = (
-        "scale=1080:1920:force_original_aspect_ratio=increase,"
-        "crop=1080:1920,"
+        text_filters.append(
+            "drawtext="
+            "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
+            f"textfile='{line_file.resolve()}':"
+            "expansion=none:"
+            "fontcolor=white:"
+            "fontsize=49:"
+            "borderw=2:"
+            "bordercolor=black@0.65:"
+            "shadowcolor=black@0.7:"
+            "shadowx=3:"
+            "shadowy=3:"
+            "fix_bounds=true:"
+            "x=(w-text_w)/2:"
+            f"y={y_position}"
+        )
 
-        # Panel transparan
+    vf_parts = [
+        "scale=1080:1920:force_original_aspect_ratio=increase",
+        "crop=1080:1920",
+
+        # Panel gelap transparan
         "drawbox="
-        "x=90:y=510:w=900:h=900:"
-        "color=0x07131D@0.72:t=fill,"
+        "x=65:y=500:w=950:h=950:"
+        "color=0x07131D@0.76:t=fill",
 
         # Judul emas
         "drawtext="
@@ -372,36 +382,35 @@ def render_reel(
         "fontcolor=0xF5D27A:"
         "fontsize=56:"
         "borderw=2:"
-        "bordercolor=black@0.4:"
-        "x=(w-text_w)/2:"
-        "y=650,"
-
-        # Garis emas
-        "drawbox="
-        "x=300:y=755:w=480:h=3:"
-        "color=0xF5D27A@0.9:t=fill,"
-
-        # Tulisan renungan
-        "drawtext="
-        "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
-        f"textfile='{text_file.resolve()}':"
-        "expansion=none:"
-        "text_align=center:"
-        "fontcolor=white:"
-        "fontsize=55:"
-        "line_spacing=30:"
-        "fix_bounds=true:"
-        "borderw=1:"
         "bordercolor=black@0.5:"
-        "shadowcolor=black@0.6:"
+        "shadowcolor=black@0.5:"
         "shadowx=2:"
         "shadowy=2:"
         "x=(w-text_w)/2:"
-        "y=835"
+        "y=625",
+
+        # Garis emas
+        "drawbox="
+        "x=330:y=740:w=420:h=4:"
+        "color=0xF5D27A@0.95:t=fill",
+    ]
+
+    vf_parts.extend(text_filters)
+
+    # Tulisan kecil di bagian bawah panel
+    vf_parts.append(
+        "drawtext="
+        "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
+        "text='Dekatkan hati kepada Allah':"
+        "fontcolor=0xF5D27A:"
+        "fontsize=31:"
+        "x=(w-text_w)/2:"
+        "y=1350"
     )
 
-    try:
+    vf = ",".join(vf_parts)
 
+    try:
         run([
             "ffmpeg",
             "-y",
@@ -420,7 +429,6 @@ def render_reel(
         ])
 
     except subprocess.CalledProcessError as exc:
-
         error = exc.stderr or str(exc)
 
         raise RuntimeError(
@@ -454,7 +462,6 @@ def publish_reel(
     start_response.raise_for_status()
 
     data = start_response.json()
-
     video_id = data.get("video_id")
     upload_url = data.get("upload_url")
 
@@ -466,7 +473,6 @@ def publish_reel(
     size = video_path.stat().st_size
 
     with video_path.open("rb") as file_handle:
-
         transfer = requests.post(
             upload_url,
             headers={
@@ -521,7 +527,6 @@ def main() -> None:
     WORK_DIR.mkdir(exist_ok=True)
 
     candidate = get_candidate()
-
     quote = random.choice(QUOTES)
 
     stamp = time.strftime(
@@ -567,7 +572,6 @@ def main() -> None:
     print(f"Caption:\n{caption}")
 
     if PUBLISH:
-
         published = publish_reel(
             output,
             caption
@@ -578,22 +582,18 @@ def main() -> None:
         )
 
     else:
-
         print(
             "DRY RUN: video belum diunggah ke Facebook."
         )
 
 
 if __name__ == "__main__":
-
     try:
         main()
 
     except Exception as exc:
-
         print(
             f"ERROR: {exc}",
             file=sys.stderr
         )
-
         raise
