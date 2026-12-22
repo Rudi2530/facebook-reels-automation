@@ -26,31 +26,31 @@ OUTPUT_DIR = Path("output")
 WORK_DIR = Path("work")
 
 QUERIES = [
-    "mosque architecture",
-    "mosque sunset",
-    "mosque sunrise",
-    "crescent moon sky",
-    "beautiful nature sunrise",
-    "mountain sunrise",
-    "calm ocean waves",
-    "forest sunlight",
-    "waterfall nature",
-    "peaceful landscape",
+    "Kaaba Mecca",
+    "Masjidil Haram Mecca",
+    "Muslim pilgrims tawaf Kaaba",
+    "beautiful mosque sunset",
+    "mosque golden hour",
+    "Islamic architecture",
+    "mosque night lights",
+    "Quran reading",
+    "Muslim praying mosque",
+    "peaceful mosque sunrise",
 ]
 
 QUOTES = [
-    "Saat hati lelah, tenangkan diri dengan doa dan teruslah berikhtiar.",
-    "Sabar bukan berarti diam. Sabar adalah tetap berbuat baik dalam ujian.",
-    "Syukuri yang ada, ikhtiarkan yang belum ada, dan serahkan hasilnya kepada Allah.",
-    "Jangan berhenti berharap. Teruslah berdoa dan lakukan yang terbaik.",
-    "Langkah kecil yang istiqamah lebih baik daripada semangat yang cepat padam.",
-    "Ketika rencana berubah, tetaplah berbaik sangka dan berusaha.",
-    "Rezeki bukan hanya tentang harta, tetapi juga hati yang merasa cukup.",
-    "Jaga lisan, lembutkan hati, dan jangan lelah menebar kebaikan.",
-    "Doa menguatkan hati, ikhtiar menggerakkan langkah.",
-    "Tidak semua yang tertunda berarti ditolak. Tetap sabar dan berusaha.",
-    "Jika hari ini terasa berat, berdoalah lalu lanjutkan dengan tenang.",
-    "Ketenangan tumbuh saat kita berusaha dan bertawakal.",
+    "Jangan pernah lelah berdoa, sebab Allah selalu mendengar setiap doa hamba-Nya.",
+    "Saat dunia terasa berat, ingatlah bahwa pertolongan Allah selalu dekat.",
+    "Perbaiki shalatmu, maka Allah akan memperbaiki hidupmu.",
+    "Tidak ada air mata yang sia-sia ketika jatuh dalam doa kepada Allah.",
+    "Bersabarlah, sebab Allah mengetahui waktu terbaik untuk setiap jawaban.",
+    "Jangan iri dengan rezeki orang lain, karena Allah telah mengatur bagianmu.",
+    "Hati akan tenang ketika selalu mengingat Allah.",
+    "Seindah apa pun dunia, akhirat tetap menjadi tujuan utama.",
+    "Jangan menyerah dalam hijrah, meskipun langkahmu masih tertatih.",
+    "Semoga setiap langkah kita selalu berada dalam ridha Allah.",
+    "Ketika tidak ada manusia yang memahami, Allah selalu mengetahui isi hatimu.",
+    "Perbanyak syukur, karena nikmat Allah jauh lebih banyak daripada keluhan kita.",
 ]
 
 HASHTAGS = (
@@ -281,7 +281,8 @@ def render_reel(
         "text='RENUNGAN ISLAMI':"
         "fontcolor=0xF5D27A:"
         "fontsize=42:"
-        "x=(w-text_w)/2:y=680,"
+        "x=(w-text_w)/2:y=680:"
+"alpha='min(1\\,max(0\\,(t-0.5)/1.2))',"
         "drawtext="
         "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
         f"textfile='{text_file.resolve()}':"
@@ -292,8 +293,8 @@ def render_reel(
         "shadowcolor=black@0.5:"
         "shadowx=2:shadowy=2:"
         "x=(w-text_w)/2:"
-        "y=(h-text_h)/2+40"
-    )
+"y=(h-text_h)/2+40:"
+"alpha='min(1\\,max(0\\,(t-2)/1.5))'"
 
     run([
         "ffmpeg",
