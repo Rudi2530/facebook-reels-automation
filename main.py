@@ -1,33 +1,36 @@
 
 #!/usr/bin/env python3
-"""Create Islamic motivational Reels and optionally publish to Facebook."""
+"""Create Islamic motivational Facebook Reels."""
 
 from __future__ import annotations
 
 import os
 import random
+import re
 import subprocess
 import sys
 import textwrap
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 
 import requests
 
-# ==============================
-# CONFIGURATION
-# ==============================
+
+# ==================================
+# PENGATURAN
+# ==================================
 
 PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()
-PEXELS_API_KEY = os.getenv("PEXELS_API_KEY", "").strip()
-
 FB_PAGE_ID = os.getenv("FB_PAGE_ID", "").strip()
-FB_PAGE_ACCESS_TOKEN = os.getenv("FB_PAGE_ACCESS_TOKEN", "").strip()
+FB_PAGE_ACCESS_TOKEN = os.getenv(
+    "FB_PAGE_ACCESS_TOKEN", ""
+).strip()
 
 FB_GRAPH_VERSION = os.getenv("FB_GRAPH_VERSION", "v27.0").strip()
 
-# Tetap false selama pengujian
+# Jangan diubah menjadi true sebelum pengujian selesai
 PUBLISH = os.getenv("PUBLISH", "false").lower() == "true"
 
 CLIP_SECONDS = int(os.getenv("CLIP_SECONDS", "25"))
@@ -36,32 +39,52 @@ OUTPUT_DIR = Path("output")
 WORK_DIR = Path("work")
 
 
-# ==============================
-# ISLAMIC VIDEO SEARCH
-# ==============================
+# ==================================
+# PILIHAN VIDEO ISLAMI
+# ==================================
 
 QUERIES = [
-    "Kaaba Mecca pilgrims",
-    "Masjid al Haram Mecca",
-    "Muslim pilgrims tawaf",
-    "beautiful mosque sunset",
-    "mosque golden hour",
-    "Islamic mosque architecture",
-    "mosque night lights",
-    "Muslim reading Quran",
-    "Muslim praying mosque",
-    "peaceful mosque sunrise",
-    "Muslim prayer hands",
-    "Islamic architecture nature",
-    "Medina green dome mosque",
-    "beautiful Islamic interior",
-    "mosque courtyard",
+    "Kaaba Mecca",
+    "Masjid al Haram",
+    "Muslim prayer mosque",
+    "Quran reading",
+    "Islamic mosque",
+    "Medina mosque",
+    "Muslim praying",
+    "mosque sunset",
+    "mosque architecture",
+    "Muslim pilgrimage",
+    "mosque interior",
+    "Islamic worship",
+]
+
+ISLAMIC_TERMS = [
+    "kaaba",
+    "kabah",
+    "mecca",
+    "makkah",
+    "masjid",
+    "mosque",
+    "muslim",
+    "islam",
+    "quran",
+    "koran",
+    "prayer",
+    "praying",
+    "prayer",
+    "medina",
+    "nabawi",
+    "pilgrim",
+    "pilgrimage",
+    "tawaf",
+    "ramadan",
+    "worship",
 ]
 
 
-# ==============================
-# ISLAMIC QUOTES
-# ==============================
+# ==================================
+# KATA-KATA RENUNGAN
+# ==================================
 
 QUOTES = [
     "Jangan pernah lelah berdoa, sebab Allah selalu mendengar setiap doa hamba-Nya.",
@@ -84,20 +107,25 @@ HASHTAGS = (
 )
 
 
-# ==============================
-# CHECK CONFIGURATION
-# ==============================
+# ==================================
+# PEMERIKSAAN
+# ==================================
 
 def check_config() -> None:
+
     if not PIXABAY_API_KEY:
-        raise RuntimeError("Secret PIXABAY_API_KEY belum diisi.")
+        raise RuntimeError(
+            "Secret PIXABAY_API_KEY belum diisi."
+        )
 
     if PUBLISH:
         missing = [
-            name for name, value in {
+            name
+            for name, value in {
                 "FB_PAGE_ID": FB_PAGE_ID,
                 "FB_PAGE_ACCESS_TOKEN": FB_PAGE_ACCESS_TOKEN,
-            }.items() if not value
+            }.items()
+            if not value
         ]
 
         if missing:
@@ -105,11 +133,14 @@ def check_config() -> None:
                 "Secret Meta belum diisi: " + ", ".join(missing)
             )
 
-    if not (10 <= CLIP_SECONDS <= 60):
-        raise RuntimeError("CLIP_SECONDS harus 10 sampai 60.")
+    if not 10 <= CLIP_SECONDS <= 60:
+        raise RuntimeError(
+            "CLIP_SECONDS harus 10 sampai 60."
+        )
 
 
 def run(command: list[str]) -> subprocess.CompletedProcess[str]:
+
     return subprocess.run(
         command,
         check=True,
@@ -119,6 +150,7 @@ def run(command: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def check_ffmpeg() -> None:
+
     for tool in ("ffmpeg", "ffprobe"):
         try:
             run([tool, "-version"])
@@ -128,9 +160,27 @@ def check_ffmpeg() -> None:
             ) from exc
 
 
-# ==============================
-# PIXABAY VIDEO
-# ==============================
+# ==================================
+# FILTER VIDEO ISLAMI
+# ==================================
+
+def is_islamic_video(item: dict[str, Any]) -> bool:
+
+    tags = str(item.get("tags", "")).lower()
+
+    title = str(item.get("pageURL", "")).lower()
+
+    description = tags + " " + title
+
+    return any(
+        term in description
+        for term in ISLAMIC_TERMS
+    )
+
+
+# ==================================
+# MENCARI VIDEO PIXABAY
+# ==================================
 
 def pixabay_candidates(
     session: requests.Session
@@ -139,7 +189,13 @@ def pixabay_candidates(
     results: list[dict[str, Any]] = []
     seen: set[str] = set()
 
-    for query in random.sample(QUERIES, len(QUERIES)):
+    queries = random.sample(
+        QUERIES,
+        len(QUERIES)
+    )
+
+    for query in queries:
+
         response = session.get(
             "https://pixabay.com/api/videos/",
             params={
@@ -155,132 +211,74 @@ def pixabay_candidates(
 
         response.raise_for_status()
 
-        for item in response.json().get("hits", []):
+        hits = response.json().get("hits", [])
+
+        for item in hits:
+
             video_id = str(item.get("id", ""))
+
             duration = int(item.get("duration", 0))
 
-            renditions = item.get("videos", {})
+            videos = item.get("videos", {})
 
             rendition = (
-                renditions.get("medium")
-                or renditions.get("small")
+                videos.get("medium")
+                or videos.get("small")
             )
 
-            if (
+            if not (
                 video_id
                 and video_id not in seen
                 and duration >= CLIP_SECONDS
                 and rendition
                 and rendition.get("url")
             ):
-                seen.add(video_id)
+                continue
 
-                results.append({
-                    "id": video_id,
-                    "duration": duration,
-                    "url": rendition["url"],
-                    "page_url": item.get("pageURL", ""),
-                    "creator": item.get("user", "Pixabay"),
-                    "source": "Pixabay",
-                })
+            # Tolak video yang tidak mempunyai kata kunci Islami
+            if not is_islamic_video(item):
+                continue
 
-        if len(results) >= 15:
+            seen.add(video_id)
+
+            results.append({
+                "id": video_id,
+                "duration": duration,
+                "url": rendition["url"],
+                "page_url": item.get("pageURL", ""),
+                "creator": item.get("user", "Pixabay"),
+                "source": "Pixabay",
+            })
+
+        if len(results) >= 10:
             break
 
     return results
 
 
-# ==============================
-# PEXELS VIDEO
-# ==============================
-
-def pexels_candidates(
-    session: requests.Session
-) -> list[dict[str, Any]]:
-
-    if not PEXELS_API_KEY:
-        return []
-
-    results: list[dict[str, Any]] = []
-
-    queries = random.sample(
-        QUERIES,
-        min(4, len(QUERIES))
-    )
-
-    for query in queries:
-        response = session.get(
-            "https://api.pexels.com/videos/search",
-            headers={
-                "Authorization": PEXELS_API_KEY
-            },
-            params={
-                "query": query,
-                "per_page": 20,
-                "orientation": "portrait",
-            },
-            timeout=30,
-        )
-
-        response.raise_for_status()
-
-        for item in response.json().get("videos", []):
-            duration = int(item.get("duration", 0))
-
-            files = sorted(
-                item.get("video_files", []),
-                key=lambda f: (
-                    f.get("width", 0) * f.get("height", 0)
-                ),
-                reverse=True,
-            )
-
-            chosen = next(
-                (f for f in files if f.get("link")),
-                None
-            )
-
-            if duration >= CLIP_SECONDS and chosen:
-                user = item.get("user", {}) or {}
-
-                results.append({
-                    "id": f"pexels-{item.get('id')}",
-                    "duration": duration,
-                    "url": chosen["link"],
-                    "page_url": item.get("url", ""),
-                    "creator": user.get("name", "Pexels"),
-                    "source": "Pexels",
-                })
-
-    return results
-
-
-# ==============================
-# SELECT VIDEO
-# ==============================
-
 def get_candidate() -> dict[str, Any]:
 
     session = requests.Session()
 
-    candidates = (
-        pixabay_candidates(session)
-        + pexels_candidates(session)
-    )
+    candidates = pixabay_candidates(session)
 
     if not candidates:
         raise RuntimeError(
-            "Tidak menemukan video yang sesuai dari sumber API."
+            "Tidak menemukan video Islami yang sesuai. "
+            "Coba jalankan kembali nanti."
         )
 
     return random.choice(candidates)
 
 
-# ==============================
+# ==================================
 # DOWNLOAD VIDEO
-# ==============================
+# ==================================
 
-def download_video(url: str, destination: Path) -> None:
+def download_video(
+    url: str,
+    destination: Path
+) -> None:
 
     with requests.get(
         url,
@@ -291,7 +289,10 @@ def download_video(url: str, destination: Path) -> None:
         response.raise_for_status()
 
         with destination.open("wb") as output:
-            for chunk in response.iter_content(1024 * 1024):
+
+            for chunk in response.iter_content(
+                1024 * 1024
+            ):
                 if chunk:
                     output.write(chunk)
 
@@ -304,9 +305,9 @@ def download_video(url: str, destination: Path) -> None:
         )
 
 
-# ==============================
-# VIDEO DURATION
-# ==============================
+# ==================================
+# DURASI VIDEO
+# ==================================
 
 def duration_of(path: Path) -> float:
 
@@ -321,9 +322,30 @@ def duration_of(path: Path) -> float:
     return float(result.stdout.strip())
 
 
-# ==============================
-# CREATE ISLAMIC REEL
-# ==============================
+# ==================================
+# MEMBERSIHKAN TEKS
+# ==================================
+
+def clean_quote(quote: str) -> str:
+
+    quote = unicodedata.normalize("NFC", quote)
+
+    # Menghilangkan karakter kontrol dan karakter tersembunyi
+    quote = "".join(
+        char
+        for char in quote
+        if unicodedata.category(char)[0] != "C"
+        or char in "\n\t"
+    )
+
+    quote = re.sub(r"\s+", " ", quote).strip()
+
+    return quote
+
+
+# ==================================
+# MEMBUAT VIDEO REELS
+# ==================================
 
 def render_reel(
     source: Path,
@@ -348,6 +370,9 @@ def render_reel(
         max(0, int(duration) - clip_len)
     )
 
+    # Bersihkan tulisan sebelum dimasukkan ke video
+    quote = clean_quote(quote)
+
     text_file = WORK_DIR / "overlay.txt"
 
     wrapped = "\n".join(
@@ -367,9 +392,9 @@ def render_reel(
         "scale=1080:1920:force_original_aspect_ratio=increase,"
         "crop=1080:1920,"
 
-        # Latar tulisan hijau gelap
-        "drawbox=x=65:y=500:w=950:h=920:"
-        "color=0x07131D@0.72:t=fill,"
+        # Kotak transparan hijau gelap
+        "drawbox=x=75:y=520:w=930:h=850:"
+        "color=0x07131D@0.68:t=fill,"
 
         # Judul emas
         "drawtext="
@@ -381,7 +406,7 @@ def render_reel(
         "y=650:"
         "alpha='min(1\\,max(0\\,(t-0.5)/1.2))',"
 
-        # Renungan putih, setiap baris rata tengah
+        # Renungan putih, baris rata tengah
         "drawtext="
         "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
         f"textfile='{text_file.resolve()}':"
@@ -400,6 +425,7 @@ def render_reel(
     )
 
     try:
+
         run([
             "ffmpeg",
             "-y",
@@ -418,16 +444,17 @@ def render_reel(
         ])
 
     except subprocess.CalledProcessError as exc:
+
         error = exc.stderr or str(exc)
 
         raise RuntimeError(
-            "Gagal membuat video dengan FFmpeg:\n" + error[-4000:]
+            "FFmpeg gagal membuat video:\n" + error[-4000:]
         ) from exc
 
 
-# ==============================
-# PUBLISH FACEBOOK REEL
-# ==============================
+# ==================================
+# PUBLIKASI FACEBOOK
+# ==================================
 
 def publish_reel(
     video_path: Path,
@@ -505,9 +532,9 @@ def publish_reel(
     }
 
 
-# ==============================
-# MAIN PROGRAM
-# ==============================
+# ==================================
+# PROGRAM UTAMA
+# ==================================
 
 def main() -> None:
 
@@ -533,6 +560,10 @@ def main() -> None:
     print(
         f"Sumber: {candidate['source']} | "
         f"ID: {candidate['id']}"
+    )
+
+    print(
+        f"Video sumber: {candidate['page_url']}"
     )
 
     download_video(
@@ -575,8 +606,7 @@ def main() -> None:
     else:
 
         print(
-            "DRY RUN: belum diunggah. "
-            "Periksa artifact output terlebih dahulu."
+            "DRY RUN: video belum diunggah ke Facebook."
         )
 
 
