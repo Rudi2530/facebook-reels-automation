@@ -318,122 +318,54 @@ def render_reel(
         max(0, int(duration) - clip_len)
     )
 
-    quote = clean_quote(quote)
 
-    # Pecah tulisan menjadi baris terpisah.
-    # Setiap baris dibuat menjadi file sendiri.
-    lines = textwrap.wrap(
-        quote,
-        width=25,
-        break_long_words=False,
-        break_on_hyphens=False
-    )
+        
+def render_reel(source: Path, output: Path, quote: str) -> None:
+    duration = duration_of(source)
+    clip_len = min(CLIP_SECONDS, int(duration))
 
-    if not lines:
-        raise RuntimeError("Tulisan renungan kosong.")
+    if clip_len < 10:
+        raise RuntimeError("Durasi sumber terlalu pendek.")
 
-    text_filters = []
+    start = random.randint(0, max(0, int(duration) - clip_len))
 
-    # Posisi tulisan disesuaikan dengan jumlah baris.
-    line_height = 82
-    first_y = 850 + max(0, 5 - len(lines)) * 28
+    text_file = WORK_DIR / "overlay.txt"
+    wrapped = "\n".join(textwrap.wrap(quote, width=23))
+    text_file.write_text(wrapped, encoding="utf-8")
 
-    for index, line in enumerate(lines):
-
-        line_file = WORK_DIR / f"overlay_line_{index}.txt"
-
-        line_file.write_text(
-            line,
-            encoding="utf-8"
-        )
-
-        y_position = first_y + index * line_height
-
-        text_filters.append(
-            "drawtext="
-            "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
-            f"textfile='{line_file.resolve()}':"
-            "expansion=none:"
-            "fontcolor=white:"
-            "fontsize=49:"
-            "borderw=2:"
-            "bordercolor=black@0.65:"
-            "shadowcolor=black@0.7:"
-            "shadowx=3:"
-            "shadowy=3:"
-            "fix_bounds=true:"
-            "x=(w-text_w)/2:"
-            f"y={y_position}"
-        )
-
-    vf_parts = [
-        "scale=1080:1920:force_original_aspect_ratio=increase",
-        "crop=1080:1920",
-
-        # Panel gelap transparan
-        "drawbox="
-        "x=65:y=500:w=950:h=950:"
-        "color=0x07131D@0.76:t=fill",
-
-        # Judul emas
-        "drawtext="
-        "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
+    vf = (
+        "scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,"
+        "drawbox=x=90:y=250:w=900:h=190:color=0x061B12@0.88:t=fill,"
+        "drawbox=x=100:y=260:w=880:h=170:color=0xD6B45A@1:t=4,"
+        "drawbox=x=115:y=275:w=850:h=140:color=0xD6B45A@0.8:t=2,"
+        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
         "text='RENUNGAN ISLAMI':"
-        "fontcolor=0xF5D27A:"
-        "fontsize=56:"
-        "borderw=2:"
-        "bordercolor=black@0.5:"
-        "shadowcolor=black@0.5:"
-        "shadowx=2:"
-        "shadowy=2:"
-        "x=(w-text_w)/2:"
-        "y=625",
-
-        # Garis emas
-        "drawbox="
-        "x=330:y=740:w=420:h=4:"
-        "color=0xF5D27A@0.95:t=fill",
-    ]
-
-    vf_parts.extend(text_filters)
-
-    # Tulisan kecil di bagian bawah panel
-    vf_parts.append(
-        "drawtext="
-        "fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
-        "text='Dekatkan hati kepada Allah':"
-        "fontcolor=0xF5D27A:"
-        "fontsize=31:"
-        "x=(w-text_w)/2:"
-        "y=1350"
+        "fontcolor=0xF5D76E:fontsize=54:"
+        "x=(w-text_w)/2:y=315,"
+        "drawbox=x=65:y=600:w=950:h=690:color=0x061B12@0.72:t=fill,"
+        "drawbox=x=80:y=615:w=920:h=660:color=0xD6B45A@1:t=3,"
+        f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
+        f"textfile='{text_file.resolve()}':"
+        "fontcolor=white:fontsize=54:"
+        "line_spacing=28:borderw=2:bordercolor=black@0.5:"
+        "x=(w-text_w)/2:y=790,"
+        "drawbox=x=100:y=1390:w=880:h=150:color=0x061B12@0.90:t=fill,"
+        "drawbox=x=112:y=1402:w=856:h=126:color=0xD6B45A@1:t=3,"
+        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
+        "text='Dekatkan Hati Kepada Allah':"
+        "fontcolor=0xF5D76E:fontsize=34:"
+        "x=(w-text_w)/2:y=1450"
     )
 
-    vf = ",".join(vf_parts)
-
-    try:
-        run([
-            "ffmpeg",
-            "-y",
-            "-ss", str(start),
-            "-i", str(source),
-            "-t", str(clip_len),
-            "-vf", vf,
-            "-an",
-            "-r", "30",
-            "-c:v", "libx264",
-            "-preset", "veryfast",
-            "-crf", "23",
-            "-pix_fmt", "yuv420p",
-            "-movflags", "+faststart",
-            str(output),
-        ])
-
-    except subprocess.CalledProcessError as exc:
-        error = exc.stderr or str(exc)
-
-        raise RuntimeError(
-            "FFmpeg gagal membuat video:\n" + error[-4000:]
-        ) from exc
+    run([
+        "ffmpeg", "-y", "-ss", str(start),
+        "-i", str(source), "-t", str(clip_len),
+        "-vf", vf, "-an", "-r", "30",
+        "-c:v", "libx264", "-preset", "veryfast",
+        "-crf", "23", "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart", str(output)
+    ])
 
 
 # ==================================
