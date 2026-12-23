@@ -411,7 +411,7 @@ def render_reel(
         # ==========================
 
         "drawbox=x=95:y=170:w=890:h=310:"
-        "color=0x061B0D@0.96:t=fill,"
+        "color=0x061B0D@0.68:t=fill,"
 
         "drawbox=x=105:y=180:w=870:h=290:"
         "color=0xF5D76E@1:t=5,"
@@ -447,7 +447,7 @@ def render_reel(
         # ==========================
 
         "drawbox=x=55:y=570:w=970:h=700:"
-        "color=0x061B0D@0.90:t=fill,"
+        "color=0x061B0D@0.55:t=fill,"
 
         "drawbox=x=70:y=585:w=940:h=670:"
         "color=0xF5D76E@1:t=4,"
@@ -467,6 +467,7 @@ def render_reel(
         "bordercolor=black@0.65:"
         "shadowcolor=black@0.65:"
         "shadowx=2:shadowy=2:"
+        "text_align=center:"
         "x=(w-text_w)/2:"
         "y=570+(700-text_h)/2,"
 
@@ -475,7 +476,7 @@ def render_reel(
         # ==========================
 
         "drawbox=x=90:y=1390:w=900:h=190:"
-        "color=0x061B0D@0.96:t=fill,"
+        "color=0x061B0D@0.68:t=fill,"
 
         "drawbox=x=102:y=1402:w=876:h=166:"
         "color=0xF5D76E@1:t=4,"
