@@ -39,7 +39,7 @@ WORK_DIR = Path("work")
 
 
 # ==================================
-# VIDEO ISLAMI CAMPURAN
+# VIDEO ISLAMI
 # ==================================
 
 QUERIES = [
@@ -318,53 +318,147 @@ def render_reel(
         max(0, int(duration) - clip_len)
     )
 
+    WORK_DIR.mkdir(exist_ok=True)
 
-        
-def render_reel(source: Path, output: Path, quote: str) -> None:
-    duration = duration_of(source)
-    clip_len = min(CLIP_SECONDS, int(duration))
-
-    if clip_len < 10:
-        raise RuntimeError("Durasi sumber terlalu pendek.")
-
-    start = random.randint(0, max(0, int(duration) - clip_len))
+    # Membersihkan dan membungkus tulisan
+    quote = clean_quote(quote)
+    wrapped = "\n".join(
+        textwrap.wrap(quote, width=25)
+    )
 
     text_file = WORK_DIR / "overlay.txt"
-    wrapped = "\n".join(textwrap.wrap(quote, width=23))
-    text_file.write_text(wrapped, encoding="utf-8")
+    text_file.write_text(
+        wrapped,
+        encoding="utf-8"
+    )
 
+    # FONT KLASIK SERIF
+    serif_bold = (
+        "/usr/share/fonts/truetype/dejavu/"
+        "DejaVuSerif-Bold.ttf"
+    )
+
+    serif_regular = (
+        "/usr/share/fonts/truetype/dejavu/"
+        "DejaVuSerif.ttf"
+    )
+
+    # DESAIN HIJAU EMAS
     vf = (
-        "scale=1080:1920:force_original_aspect_ratio=increase,"
+        "scale=1080:1920:"
+        "force_original_aspect_ratio=increase,"
         "crop=1080:1920,"
-        "drawbox=x=90:y=250:w=900:h=190:color=0x061B12@0.88:t=fill,"
-        "drawbox=x=100:y=260:w=880:h=170:color=0xD6B45A@1:t=4,"
-        "drawbox=x=115:y=275:w=850:h=140:color=0xD6B45A@0.8:t=2,"
-        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
-        "text='RENUNGAN ISLAMI':"
-        "fontcolor=0xF5D76E:fontsize=54:"
+
+        # ==========================
+        # PAPAN JUDUL
+        # ==========================
+
+        "drawbox=x=95:y=170:w=890:h=310:"
+        "color=0x061B0D@0.96:t=fill,"
+
+        "drawbox=x=105:y=180:w=870:h=290:"
+        "color=0xF5D76E@1:t=5,"
+
+        "drawbox=x=120:y=195:w=840:h=260:"
+        "color=0xB88A25@1:t=2,"
+
+        # Judul baris pertama
+        f"drawtext=fontfile={serif_bold}:"
+        "text='RENUNGAN':"
+        "fontcolor=0xFFF1B0:"
+        "fontsize=66:"
+        "borderw=2:"
+        "bordercolor=0x8A5A08:"
+        "shadowcolor=black@0.8:"
+        "shadowx=3:shadowy=4:"
+        "x=(w-text_w)/2:y=230,"
+
+        # Judul baris kedua
+        f"drawtext=fontfile={serif_bold}:"
+        "text='ISLAMI':"
+        "fontcolor=0xFFD700:"
+        "fontsize=82:"
+        "borderw=2:"
+        "bordercolor=0x8A5A08:"
+        "shadowcolor=black@0.8:"
+        "shadowx=3:shadowy=4:"
         "x=(w-text_w)/2:y=315,"
-        "drawbox=x=65:y=600:w=950:h=690:color=0x061B12@0.72:t=fill,"
-        "drawbox=x=80:y=615:w=920:h=660:color=0xD6B45A@1:t=3,"
-        f"drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:"
+
+        # Garis hias judul
+        "drawbox=x=280:y=430:w=520:h=4:"
+        "color=0xF5D76E@1:t=fill,"
+
+        # ==========================
+        # PAPAN KUTIPAN
+        # ==========================
+
+        "drawbox=x=55:y=570:w=970:h=700:"
+        "color=0x061B0D@0.90:t=fill,"
+
+        "drawbox=x=70:y=585:w=940:h=670:"
+        "color=0xF5D76E@1:t=4,"
+
+        "drawbox=x=85:y=600:w=910:h=640:"
+        "color=0xB88A25@1:t=2,"
+
+        # Tulisan renungan
+        f"drawtext=fontfile={serif_bold}:"
         f"textfile='{text_file.resolve()}':"
-        "fontcolor=white:fontsize=54:"
-        "line_spacing=28:borderw=2:bordercolor=black@0.5:"
-        "x=(w-text_w)/2:y=790,"
-        "drawbox=x=100:y=1390:w=880:h=150:color=0x061B12@0.90:t=fill,"
-        "drawbox=x=112:y=1402:w=856:h=126:color=0xD6B45A@1:t=3,"
-        "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:"
-        "text='Dekatkan Hati Kepada Allah':"
-        "fontcolor=0xF5D76E:fontsize=34:"
-        "x=(w-text_w)/2:y=1450"
+        "fontcolor=white:"
+        "fontsize=47:"
+        "line_spacing=22:"
+        "borderw=2:"
+        "bordercolor=black@0.75:"
+        "shadowcolor=black@0.7:"
+        "shadowx=2:shadowy=3:"
+        "x=(w-text_w)/2:y=770,"
+
+        # ==========================
+        # PAPAN PENUTUP
+        # ==========================
+
+        "drawbox=x=90:y=1390:w=900:h=190:"
+        "color=0x061B0D@0.96:t=fill,"
+
+        "drawbox=x=102:y=1402:w=876:h=166:"
+        "color=0xF5D76E@1:t=4,"
+
+        "drawbox=x=116:y=1416:w=848:h=138:"
+        "color=0xB88A25@1:t=2,"
+
+        # Penutup baris pertama
+        f"drawtext=fontfile={serif_bold}:"
+        "text='Dekatkan Hati':"
+        "fontcolor=0xFFF1B0:"
+        "fontsize=47:"
+        "borderw=2:"
+        "bordercolor=0x513500:"
+        "x=(w-text_w)/2:y=1435,"
+
+        # Penutup baris kedua
+        f"drawtext=fontfile={serif_bold}:"
+        "text='Kepada Allah':"
+        "fontcolor=0xFFD700:"
+        "fontsize=50:"
+        "borderw=2:"
+        "bordercolor=0x513500:"
+        "x=(w-text_w)/2:y=1500"
     )
 
     run([
-        "ffmpeg", "-y", "-ss", str(start),
-        "-i", str(source), "-t", str(clip_len),
-        "-vf", vf, "-an", "-r", "30",
-        "-c:v", "libx264", "-preset", "veryfast",
-        "-crf", "23", "-pix_fmt", "yuv420p",
-        "-movflags", "+faststart", str(output)
+        "ffmpeg", "-y",
+        "-ss", str(start),
+        "-i", str(source),
+        "-t", str(clip_len),
+        "-vf", vf,
+        "-an",
+        "-r", "30",
+        "-c:v", "libx264",
+        "-preset", "veryfast",
+        "-crf", "23",
+        "-pix_fmt", "yuv420p",
+        "-movflags", "+faststart",
+        str(output)
     ])
 
 
