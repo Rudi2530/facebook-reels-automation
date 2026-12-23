@@ -37,7 +37,7 @@ CLIP_SECONDS = int(os.getenv("CLIP_SECONDS", "25"))
 # Audio gabungan instrumen dan suara alam
 MUSIC_FILE = Path("gabungan-instrumen-suara-alam.mp3")
 
-# Volume audio: 0.18 = 18 persen
+# Volume audio gabungan
 MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.18"))
 
 OUTPUT_DIR = Path("output")
@@ -305,8 +305,6 @@ def clean_quote(quote: str) -> str:
     quote = quote.replace("\u2013", "-")
     quote = quote.replace("\u2014", "-")
 
-    # Hilangkan karakter kontrol dan karakter tersembunyi.
-    # Huruf dan tanda baca Indonesia tetap dipertahankan.
     quote = "".join(
         char
         for char in quote
@@ -320,7 +318,7 @@ def clean_quote(quote: str) -> str:
 # MEMILIH FONT
 # ==================================
 
-def get_font() -> str:
+def get_title_font() -> str:
     fonts = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
         "/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf",
@@ -330,10 +328,20 @@ def get_font() -> str:
         if Path(font).exists():
             return font
 
-    raise RuntimeError(
-        "Font serif tidak ditemukan. "
-        "Pastikan font DejaVu atau Liberation terpasang."
-    )
+    raise RuntimeError("Font judul tidak ditemukan.")
+
+
+def get_quote_font() -> str:
+    fonts = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+    ]
+
+    for font in fonts:
+        if Path(font).exists():
+            return font
+
+    raise RuntimeError("Font kutipan tidak ditemukan.")
 
 
 # ==================================
@@ -350,16 +358,13 @@ def render_reel(
     clip_len = min(CLIP_SECONDS, int(duration))
 
     if clip_len < 10:
-        raise RuntimeError(
-            "Durasi sumber terlalu pendek."
-        )
+        raise RuntimeError("Durasi sumber terlalu pendek.")
 
     if not MUSIC_FILE.exists():
         raise RuntimeError(
-            "File audio gabungan belum ditemukan: "
-            f"{MUSIC_FILE}. "
-            "Pastikan file gabungan-instrumen-suara-alam.mp3 "
-            "sudah diunggah ke folder utama repository GitHub."
+            "File audio gabungan tidak ditemukan: "
+            f"{MUSIC_FILE}. Pastikan file tersebut berada "
+            "di folder utama repository GitHub."
         )
 
     start = random.randint(
@@ -369,13 +374,13 @@ def render_reel(
 
     WORK_DIR.mkdir(exist_ok=True)
 
-    # Membersihkan dan membungkus tulisan
     quote = clean_quote(quote)
 
+    # Bungkus kutipan agar baris lebih rapi
     wrapped = "\n".join(
         textwrap.wrap(
             quote,
-            width=25,
+            width=27,
             break_long_words=False,
             break_on_hyphens=False
         )
@@ -388,10 +393,14 @@ def render_reel(
         encoding="utf-8"
     )
 
-    # FONT
-    serif_bold = get_font()
+    # Font judul dan font kutipan dipisahkan
+    title_font = get_title_font()
+    quote_font = get_quote_font()
 
+    # ==================================
     # DESAIN HIJAU EMAS
+    # ==================================
+
     vf = (
         "scale=1080:1920:"
         "force_original_aspect_ratio=increase,"
@@ -410,7 +419,7 @@ def render_reel(
         "drawbox=x=120:y=195:w=840:h=260:"
         "color=0xB88A25@1:t=2,"
 
-        f"drawtext=fontfile={serif_bold}:"
+        f"drawtext=fontfile={title_font}:"
         "text='RENUNGAN':"
         "fontcolor=0xFFF1B0:"
         "fontsize=66:"
@@ -420,7 +429,7 @@ def render_reel(
         "shadowx=3:shadowy=4:"
         "x=(w-text_w)/2:y=230,"
 
-        f"drawtext=fontfile={serif_bold}:"
+        f"drawtext=fontfile={title_font}:"
         "text='ISLAMI':"
         "fontcolor=0xFFD700:"
         "fontsize=82:"
@@ -446,18 +455,20 @@ def render_reel(
         "drawbox=x=85:y=600:w=910:h=640:"
         "color=0xB88A25@1:t=2,"
 
-        f"drawtext=fontfile={serif_bold}:"
+        # Kutipan rata tengah horizontal dan vertikal
+        f"drawtext=fontfile={quote_font}:"
         f"textfile='{text_file.resolve()}':"
         "expansion=none:"
         "fix_bounds=1:"
         "fontcolor=white:"
-        "fontsize=47:"
-        "line_spacing=22:"
-        "borderw=2:"
-        "bordercolor=black@0.75:"
-        "shadowcolor=black@0.7:"
-        "shadowx=2:shadowy=3:"
-        "x=(w-text_w)/2:y=770,"
+        "fontsize=45:"
+        "line_spacing=20:"
+        "borderw=1:"
+        "bordercolor=black@0.65:"
+        "shadowcolor=black@0.65:"
+        "shadowx=2:shadowy=2:"
+        "x=(w-text_w)/2:"
+        "y=570+(700-text_h)/2,"
 
         # ==========================
         # PAPAN PENUTUP
@@ -472,7 +483,7 @@ def render_reel(
         "drawbox=x=116:y=1416:w=848:h=138:"
         "color=0xB88A25@1:t=2,"
 
-        f"drawtext=fontfile={serif_bold}:"
+        f"drawtext=fontfile={title_font}:"
         "text='Dekatkan Hati':"
         "fontcolor=0xFFF1B0:"
         "fontsize=47:"
@@ -480,7 +491,7 @@ def render_reel(
         "bordercolor=0x513500:"
         "x=(w-text_w)/2:y=1435,"
 
-        f"drawtext=fontfile={serif_bold}:"
+        f"drawtext=fontfile={title_font}:"
         "text='Kepada Allah':"
         "fontcolor=0xFFD700:"
         "fontsize=50:"
@@ -489,7 +500,10 @@ def render_reel(
         "x=(w-text_w)/2:y=1500"
     )
 
-    # Audio gabungan diputar berulang mengikuti durasi video
+    # ==================================
+    # AUDIO GABUNGAN
+    # ==================================
+
     fade_out_start = max(0, clip_len - 2)
 
     audio_filter = (
