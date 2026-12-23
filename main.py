@@ -1,3 +1,4 @@
+
 #!/usr/bin/env python3
 """Create Islamic motivational Facebook Reels."""
 
@@ -125,7 +126,7 @@ def check_config() -> None:
 
     if not 0.0 <= MUSIC_VOLUME <= 1.0:
         raise RuntimeError(
-            "MUSIC_VOLUME harus antara 0.0 sampai 1.0."
+            "MUSIC_VOLUME harus antara 0.0 dan 1.0."
         )
 
 
@@ -294,7 +295,6 @@ def duration_of(path: Path) -> float:
 # MEMBERSIHKAN TULISAN
 # ==================================
 
-
 def clean_quote(quote: str) -> str:
     quote = unicodedata.normalize("NFC", quote)
 
@@ -306,16 +306,16 @@ def clean_quote(quote: str) -> str:
     quote = quote.replace("\u2013", "-")
     quote = quote.replace("\u2014", "-")
 
-    # Hapus karakter kontrol, simbol tersembunyi,
-    # dan karakter pengganti yang tidak terbaca.
     cleaned = []
 
     for char in quote:
         category = unicodedata.category(char)
 
+        # Buang karakter kontrol dan karakter tersembunyi
         if category.startswith("C"):
             continue
 
+        # Buang simbol yang berpotensi menjadi kotak kecil
         if category in ("So", "Sk"):
             continue
 
@@ -323,11 +323,7 @@ def clean_quote(quote: str) -> str:
 
     quote = "".join(cleaned)
 
-    # Rapikan spasi
-    quote = re.sub(r"\s+", " ", quote).strip()
-
-    return quote
-
+    return re.sub(r"\s+", " ", quote).strip()
 
 
 # ==================================
@@ -347,7 +343,6 @@ def get_title_font() -> str:
     raise RuntimeError("Font judul tidak ditemukan.")
 
 
-
 def get_quote_font() -> str:
     fonts = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
@@ -359,6 +354,7 @@ def get_quote_font() -> str:
             return font
 
     raise RuntimeError("Font kutipan tidak ditemukan.")
+
 
 # ==================================
 # MEMBUAT TAMPILAN REELS
@@ -392,26 +388,70 @@ def render_reel(
 
     quote = clean_quote(quote)
 
-    # Bungkus kutipan agar baris lebih rapi
-    wrapped = "\n".join(
-        textwrap.wrap(
-            quote,
-            width=27,
-            break_long_words=False,
-            break_on_hyphens=False
-        )
+    # Pecah kalimat menjadi beberapa baris
+    wrapped_lines = textwrap.wrap(
+        quote,
+        width=27,
+        break_long_words=False,
+        break_on_hyphens=False
     )
 
-    text_file = WORK_DIR / "overlay.txt"
-
-    text_file.write_text(
-        wrapped,
-        encoding="utf-8"
-    )
+    if not wrapped_lines:
+        wrapped_lines = [quote]
 
     # Font judul dan font kutipan dipisahkan
     title_font = get_title_font()
     quote_font = get_quote_font()
+
+    # ==================================
+    # SETIAP BARIS KUTIPAN RATA TENGAH
+    # ==================================
+
+    quote_font_size = 45
+    line_step = 66
+    line_height = 54
+
+    total_text_height = (
+        line_height
+        + (len(wrapped_lines) - 1) * line_step
+    )
+
+    quote_start_y = int(
+        570 + (700 - total_text_height) / 2
+    )
+
+    quote_filters = []
+
+    for index, line in enumerate(wrapped_lines):
+
+        line_file = WORK_DIR / f"quote-line-{index}.txt"
+
+        line_file.write_text(
+            line,
+            encoding="utf-8"
+        )
+
+        line_y = quote_start_y + index * line_step
+
+        # Setiap baris mempunyai posisi tengah sendiri
+        line_filter = (
+            f"drawtext=fontfile={quote_font}:"
+            f"textfile='{line_file.resolve()}':"
+            "expansion=none:"
+            "fix_bounds=1:"
+            "fontcolor=white:"
+            f"fontsize={quote_font_size}:"
+            "borderw=1:"
+            "bordercolor=black@0.65:"
+            "shadowcolor=black@0.65:"
+            "shadowx=2:shadowy=2:"
+            "x=(w-text_w)/2:"
+            f"y={line_y}"
+        )
+
+        quote_filters.append(line_filter)
+
+    quote_overlay = ",".join(quote_filters)
 
     # ==================================
     # DESAIN HIJAU EMAS
@@ -471,22 +511,8 @@ def render_reel(
         "drawbox=x=85:y=600:w=910:h=640:"
         "color=0xB88A25@1:t=2,"
 
-        
-        # Kutipan rata tengah
-        f"drawtext=fontfile={quote_font}:"
-        f"textfile='{text_file.resolve()}':"
-        "expansion=none:"
-        "fix_bounds=1:"
-        "fontcolor=white:"
-        "fontsize=45:"
-        "line_spacing=22:"
-        "borderw=1:"
-        "bordercolor=black@0.65:"
-        "shadowcolor=black@0.65:"
-        "shadowx=2:shadowy=2:"
-        "x=(w-text_w)/2:"
-        "y=570+(700-text_h)/2,"
-
+        # Setiap baris kutipan diratakan ke tengah
+        + quote_overlay + ","
 
         # ==========================
         # PAPAN PENUTUP
