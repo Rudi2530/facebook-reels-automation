@@ -34,10 +34,10 @@ PUBLISH = os.getenv("PUBLISH", "false").lower() == "true"
 
 CLIP_SECONDS = int(os.getenv("CLIP_SECONDS", "25"))
 
-# Musik instrumental harus disimpan di lokasi ini
-MUSIC_FILE = Path("assets/islamic-instrumental.mp3")
+# Audio gabungan instrumen dan suara alam
+MUSIC_FILE = Path("gabungan-instrumen-suara-alam.mp3")
 
-# Volume musik: 0.18 = 18 persen
+# Volume audio: 0.18 = 18 persen
 MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.18"))
 
 OUTPUT_DIR = Path("output")
@@ -297,7 +297,6 @@ def duration_of(path: Path) -> float:
 def clean_quote(quote: str) -> str:
     quote = unicodedata.normalize("NFC", quote)
 
-    # Ganti spasi dan tanda baca khusus
     quote = quote.replace("\u00a0", " ")
     quote = quote.replace("\u2018", "'")
     quote = quote.replace("\u2019", "'")
@@ -306,18 +305,13 @@ def clean_quote(quote: str) -> str:
     quote = quote.replace("\u2013", "-")
     quote = quote.replace("\u2014", "-")
 
-    # Hilangkan karakter kontrol dan karakter tersembunyi
+    # Hilangkan karakter kontrol dan karakter tersembunyi.
+    # Huruf dan tanda baca Indonesia tetap dipertahankan.
     quote = "".join(
         char
         for char in quote
         if unicodedata.category(char) not in ("Cc", "Cf", "Cs")
     )
-
-    # Pastikan tidak ada karakter aneh yang tidak didukung font
-    quote = quote.encode(
-        "ascii",
-        errors="ignore"
-    ).decode("ascii")
 
     return re.sub(r"\s+", " ", quote).strip()
 
@@ -362,11 +356,10 @@ def render_reel(
 
     if not MUSIC_FILE.exists():
         raise RuntimeError(
-            "File musik belum ditemukan: "
+            "File audio gabungan belum ditemukan: "
             f"{MUSIC_FILE}. "
-            "Tambahkan musik instrumental berlisensi "
-            "ke folder assets dengan nama "
-            "islamic-instrumental.mp3."
+            "Pastikan file gabungan-instrumen-suara-alam.mp3 "
+            "sudah diunggah ke folder utama repository GitHub."
         )
 
     start = random.randint(
@@ -496,7 +489,7 @@ def render_reel(
         "x=(w-text_w)/2:y=1500"
     )
 
-    # Musik diputar berulang mengikuti durasi video
+    # Audio gabungan diputar berulang mengikuti durasi video
     fade_out_start = max(0, clip_len - 2)
 
     audio_filter = (
@@ -675,7 +668,7 @@ def main() -> None:
 
     print(f"Video siap: {output}")
     print(f"Caption:\n{caption}")
-    print("Musik instrumental sudah ditambahkan.")
+    print("Audio instrumen dan suara alam sudah ditambahkan.")
 
     if PUBLISH:
         published = publish_reel(
