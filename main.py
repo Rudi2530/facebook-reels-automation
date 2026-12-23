@@ -477,7 +477,7 @@ def render_reel(
         f"textfile='{text_file.resolve()}':"
         "expansion=none:"
         "fix_bounds=1:"
-        "fontcolor=gold:"
+        "fontcolor=white:"
         "fontsize=45:"
         "line_spacing=22:"
         "borderw=1:"
