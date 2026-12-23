@@ -294,6 +294,7 @@ def duration_of(path: Path) -> float:
 # MEMBERSIHKAN TULISAN
 # ==================================
 
+
 def clean_quote(quote: str) -> str:
     quote = unicodedata.normalize("NFC", quote)
 
@@ -305,13 +306,28 @@ def clean_quote(quote: str) -> str:
     quote = quote.replace("\u2013", "-")
     quote = quote.replace("\u2014", "-")
 
-    quote = "".join(
-        char
-        for char in quote
-        if unicodedata.category(char) not in ("Cc", "Cf", "Cs")
-    )
+    # Hapus karakter kontrol, simbol tersembunyi,
+    # dan karakter pengganti yang tidak terbaca.
+    cleaned = []
 
-    return re.sub(r"\s+", " ", quote).strip()
+    for char in quote:
+        category = unicodedata.category(char)
+
+        if category.startswith("C"):
+            continue
+
+        if category in ("So", "Sk"):
+            continue
+
+        cleaned.append(char)
+
+    quote = "".join(cleaned)
+
+    # Rapikan spasi
+    quote = re.sub(r"\s+", " ", quote).strip()
+
+    return quote
+
 
 
 # ==================================
@@ -331,10 +347,11 @@ def get_title_font() -> str:
     raise RuntimeError("Font judul tidak ditemukan.")
 
 
+
 def get_quote_font() -> str:
     fonts = [
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Bold.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
     ]
 
     for font in fonts:
@@ -342,7 +359,6 @@ def get_quote_font() -> str:
             return font
 
     raise RuntimeError("Font kutipan tidak ditemukan.")
-
 
 # ==================================
 # MEMBUAT TAMPILAN REELS
@@ -455,7 +471,8 @@ def render_reel(
         "drawbox=x=85:y=600:w=910:h=640:"
         "color=0xB88A25@1:t=2,"
 
-        # Kutipan rata tengah horizontal dan vertikal
+        
+        # Kutipan rata tengah
         f"drawtext=fontfile={quote_font}:"
         f"textfile='{text_file.resolve()}':"
         "expansion=none:"
@@ -467,9 +484,9 @@ def render_reel(
         "bordercolor=black@0.65:"
         "shadowcolor=black@0.65:"
         "shadowx=2:shadowy=2:"
-        "text_align=center:"
         "x=(w-text_w)/2:"
         "y=570+(700-text_h)/2,"
+
 
         # ==========================
         # PAPAN PENUTUP
