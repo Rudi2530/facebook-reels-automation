@@ -1,4 +1,3 @@
-
 #!/usr/bin/env python3
 """Create Islamic motivational Facebook Reels."""
 
@@ -32,7 +31,14 @@ FB_GRAPH_VERSION = os.getenv("FB_GRAPH_VERSION", "v27.0").strip()
 
 # Tetap false untuk pengujian
 PUBLISH = os.getenv("PUBLISH", "false").lower() == "true"
+
 CLIP_SECONDS = int(os.getenv("CLIP_SECONDS", "25"))
+
+# Musik instrumental harus disimpan di lokasi ini
+MUSIC_FILE = Path("assets/islamic-instrumental.mp3")
+
+# Volume musik: 0.18 = 18 persen
+MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.18"))
 
 OUTPUT_DIR = Path("output")
 WORK_DIR = Path("work")
@@ -116,6 +122,11 @@ def check_config() -> None:
 
     if not 10 <= CLIP_SECONDS <= 60:
         raise RuntimeError("CLIP_SECONDS harus 10 sampai 60.")
+
+    if not 0.0 <= MUSIC_VOLUME <= 1.0:
+        raise RuntimeError(
+            "MUSIC_VOLUME harus antara 0.0 sampai 1.0."
+        )
 
 
 def run(command: list[str]) -> subprocess.CompletedProcess[str]:
@@ -286,13 +297,49 @@ def duration_of(path: Path) -> float:
 def clean_quote(quote: str) -> str:
     quote = unicodedata.normalize("NFC", quote)
 
+    # Ganti spasi dan tanda baca khusus
+    quote = quote.replace("\u00a0", " ")
+    quote = quote.replace("\u2018", "'")
+    quote = quote.replace("\u2019", "'")
+    quote = quote.replace("\u201c", '"')
+    quote = quote.replace("\u201d", '"')
+    quote = quote.replace("\u2013", "-")
+    quote = quote.replace("\u2014", "-")
+
+    # Hilangkan karakter kontrol dan karakter tersembunyi
     quote = "".join(
         char
         for char in quote
-        if unicodedata.category(char)[0] != "C"
+        if unicodedata.category(char) not in ("Cc", "Cf", "Cs")
     )
 
+    # Pastikan tidak ada karakter aneh yang tidak didukung font
+    quote = quote.encode(
+        "ascii",
+        errors="ignore"
+    ).decode("ascii")
+
     return re.sub(r"\s+", " ", quote).strip()
+
+
+# ==================================
+# MEMILIH FONT
+# ==================================
+
+def get_font() -> str:
+    fonts = [
+        "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf",
+    ]
+
+    for font in fonts:
+        if Path(font).exists():
+            return font
+
+    raise RuntimeError(
+        "Font serif tidak ditemukan. "
+        "Pastikan font DejaVu atau Liberation terpasang."
+    )
 
 
 # ==================================
@@ -313,6 +360,15 @@ def render_reel(
             "Durasi sumber terlalu pendek."
         )
 
+    if not MUSIC_FILE.exists():
+        raise RuntimeError(
+            "File musik belum ditemukan: "
+            f"{MUSIC_FILE}. "
+            "Tambahkan musik instrumental berlisensi "
+            "ke folder assets dengan nama "
+            "islamic-instrumental.mp3."
+        )
+
     start = random.randint(
         0,
         max(0, int(duration) - clip_len)
@@ -322,26 +378,25 @@ def render_reel(
 
     # Membersihkan dan membungkus tulisan
     quote = clean_quote(quote)
+
     wrapped = "\n".join(
-        textwrap.wrap(quote, width=25)
+        textwrap.wrap(
+            quote,
+            width=25,
+            break_long_words=False,
+            break_on_hyphens=False
+        )
     )
 
     text_file = WORK_DIR / "overlay.txt"
+
     text_file.write_text(
         wrapped,
         encoding="utf-8"
     )
 
-    # FONT KLASIK SERIF
-    serif_bold = (
-        "/usr/share/fonts/truetype/dejavu/"
-        "DejaVuSerif-Bold.ttf"
-    )
-
-    serif_regular = (
-        "/usr/share/fonts/truetype/dejavu/"
-        "DejaVuSerif.ttf"
-    )
+    # FONT
+    serif_bold = get_font()
 
     # DESAIN HIJAU EMAS
     vf = (
@@ -362,7 +417,6 @@ def render_reel(
         "drawbox=x=120:y=195:w=840:h=260:"
         "color=0xB88A25@1:t=2,"
 
-        # Judul baris pertama
         f"drawtext=fontfile={serif_bold}:"
         "text='RENUNGAN':"
         "fontcolor=0xFFF1B0:"
@@ -373,7 +427,6 @@ def render_reel(
         "shadowx=3:shadowy=4:"
         "x=(w-text_w)/2:y=230,"
 
-        # Judul baris kedua
         f"drawtext=fontfile={serif_bold}:"
         "text='ISLAMI':"
         "fontcolor=0xFFD700:"
@@ -384,7 +437,6 @@ def render_reel(
         "shadowx=3:shadowy=4:"
         "x=(w-text_w)/2:y=315,"
 
-        # Garis hias judul
         "drawbox=x=280:y=430:w=520:h=4:"
         "color=0xF5D76E@1:t=fill,"
 
@@ -401,9 +453,10 @@ def render_reel(
         "drawbox=x=85:y=600:w=910:h=640:"
         "color=0xB88A25@1:t=2,"
 
-        # Tulisan renungan
         f"drawtext=fontfile={serif_bold}:"
         f"textfile='{text_file.resolve()}':"
+        "expansion=none:"
+        "fix_bounds=1:"
         "fontcolor=white:"
         "fontsize=47:"
         "line_spacing=22:"
@@ -426,7 +479,6 @@ def render_reel(
         "drawbox=x=116:y=1416:w=848:h=138:"
         "color=0xB88A25@1:t=2,"
 
-        # Penutup baris pertama
         f"drawtext=fontfile={serif_bold}:"
         "text='Dekatkan Hati':"
         "fontcolor=0xFFF1B0:"
@@ -435,7 +487,6 @@ def render_reel(
         "bordercolor=0x513500:"
         "x=(w-text_w)/2:y=1435,"
 
-        # Penutup baris kedua
         f"drawtext=fontfile={serif_bold}:"
         "text='Kepada Allah':"
         "fontcolor=0xFFD700:"
@@ -445,21 +496,49 @@ def render_reel(
         "x=(w-text_w)/2:y=1500"
     )
 
-    run([
+    # Musik diputar berulang mengikuti durasi video
+    fade_out_start = max(0, clip_len - 2)
+
+    audio_filter = (
+        f"volume={MUSIC_VOLUME},"
+        "afade=t=in:st=0:d=1,"
+        f"afade=t=out:st={fade_out_start}:d=2"
+    )
+
+    command = [
         "ffmpeg", "-y",
+
         "-ss", str(start),
         "-i", str(source),
+
+        "-stream_loop", "-1",
+        "-i", str(MUSIC_FILE),
+
         "-t", str(clip_len),
+
+        "-map", "0:v:0",
+        "-map", "1:a:0",
+
         "-vf", vf,
-        "-an",
+        "-af", audio_filter,
+
         "-r", "30",
+
         "-c:v", "libx264",
         "-preset", "veryfast",
         "-crf", "23",
         "-pix_fmt", "yuv420p",
+
+        "-c:a", "aac",
+        "-b:a", "128k",
+
+        "-shortest",
         "-movflags", "+faststart",
+
         str(output)
-    ])
+    ]
+
+    run(command)
 
 
 # ==================================
@@ -596,6 +675,7 @@ def main() -> None:
 
     print(f"Video siap: {output}")
     print(f"Caption:\n{caption}")
+    print("Musik instrumental sudah ditambahkan.")
 
     if PUBLISH:
         published = publish_reel(
