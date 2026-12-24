@@ -23,22 +23,27 @@ import requests
 # ==================================
 
 PIXABAY_API_KEY = os.getenv("PIXABAY_API_KEY", "").strip()
+
 FB_PAGE_ID = os.getenv("FB_PAGE_ID", "").strip()
+
 FB_PAGE_ACCESS_TOKEN = os.getenv(
     "FB_PAGE_ACCESS_TOKEN", ""
 ).strip()
 
-FB_GRAPH_VERSION = os.getenv("FB_GRAPH_VERSION", "v27.0").strip()
+# Jika GitHub Variable kosong, gunakan versi default
+FB_GRAPH_VERSION = (
+    os.getenv("FB_GRAPH_VERSION", "").strip() or "v27.0"
+)
 
-# Tetap false untuk pengujian
-PUBLISH = os.getenv("PUBLISH", "true").lower() == "true"
+# Default aman: publikasi hanya jika diaktifkan dari workflow
+PUBLISH = os.getenv("PUBLISH", "false").lower() == "true"
 
 CLIP_SECONDS = int(os.getenv("CLIP_SECONDS", "25"))
 
 # Audio gabungan instrumen dan suara alam
 MUSIC_FILE = Path("gabungan-instrumen-suara-alam.mp3")
 
-# Volume audio gabungan
+# Volume audio
 MUSIC_VOLUME = float(os.getenv("MUSIC_VOLUME", "0.18"))
 
 OUTPUT_DIR = Path("output")
@@ -103,8 +108,11 @@ HASHTAGS = (
 # ==================================
 
 def check_config() -> None:
+
     if not PIXABAY_API_KEY:
-        raise RuntimeError("Secret PIXABAY_API_KEY belum diisi.")
+        raise RuntimeError(
+            "Secret PIXABAY_API_KEY belum diisi."
+        )
 
     if PUBLISH:
         missing = [
@@ -122,15 +130,23 @@ def check_config() -> None:
             )
 
     if not 10 <= CLIP_SECONDS <= 60:
-        raise RuntimeError("CLIP_SECONDS harus 10 sampai 60.")
+        raise RuntimeError(
+            "CLIP_SECONDS harus 10 sampai 60."
+        )
 
     if not 0.0 <= MUSIC_VOLUME <= 1.0:
         raise RuntimeError(
             "MUSIC_VOLUME harus antara 0.0 dan 1.0."
         )
 
+    print(f"Facebook Graph API Version: {FB_GRAPH_VERSION}")
+    print(f"Mode publikasi: {'AKTIF' if PUBLISH else 'DRY RUN'}")
 
-def run(command: list[str]) -> subprocess.CompletedProcess[str]:
+
+def run(
+    command: list[str]
+) -> subprocess.CompletedProcess[str]:
+
     return subprocess.run(
         command,
         check=True,
@@ -140,6 +156,7 @@ def run(command: list[str]) -> subprocess.CompletedProcess[str]:
 
 
 def check_ffmpeg() -> None:
+
     for tool in ("ffmpeg", "ffprobe"):
         try:
             run([tool, "-version"])
@@ -153,8 +170,12 @@ def check_ffmpeg() -> None:
 # FILTER VIDEO ISLAMI
 # ==================================
 
-def is_islamic_video(item: dict[str, Any]) -> bool:
+def is_islamic_video(
+    item: dict[str, Any]
+) -> bool:
+
     tags = str(item.get("tags", "")).lower()
+
     description = tags + " " + str(
         item.get("pageURL", "")
     ).lower()
@@ -177,6 +198,7 @@ def pixabay_candidates(
     seen: set[str] = set()
 
     for query in random.sample(QUERIES, len(QUERIES)):
+
         response = session.get(
             "https://pixabay.com/api/videos/",
             params={
@@ -193,6 +215,7 @@ def pixabay_candidates(
         response.raise_for_status()
 
         for item in response.json().get("hits", []):
+
             video_id = str(item.get("id", ""))
             duration = int(item.get("duration", 0))
             videos = item.get("videos", {})
@@ -232,6 +255,7 @@ def pixabay_candidates(
 
 
 def get_candidate() -> dict[str, Any]:
+
     session = requests.Session()
     candidates = pixabay_candidates(session)
 
@@ -262,6 +286,7 @@ def download_video(
         response.raise_for_status()
 
         with destination.open("wb") as output:
+
             for chunk in response.iter_content(1024 * 1024):
                 if chunk:
                     output.write(chunk)
@@ -280,6 +305,7 @@ def download_video(
 # ==================================
 
 def duration_of(path: Path) -> float:
+
     result = run([
         "ffprobe",
         "-v", "error",
@@ -296,6 +322,7 @@ def duration_of(path: Path) -> float:
 # ==================================
 
 def clean_quote(quote: str) -> str:
+
     quote = unicodedata.normalize("NFC", quote)
 
     quote = quote.replace("\u00a0", " ")
@@ -309,13 +336,12 @@ def clean_quote(quote: str) -> str:
     cleaned = []
 
     for char in quote:
+
         category = unicodedata.category(char)
 
-        # Buang karakter kontrol dan karakter tersembunyi
         if category.startswith("C"):
             continue
 
-        # Buang simbol yang berpotensi menjadi kotak kecil
         if category in ("So", "Sk"):
             continue
 
@@ -331,6 +357,7 @@ def clean_quote(quote: str) -> str:
 # ==================================
 
 def get_title_font() -> str:
+
     fonts = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf",
         "/usr/share/fonts/truetype/liberation2/LiberationSerif-Bold.ttf",
@@ -344,6 +371,7 @@ def get_title_font() -> str:
 
 
 def get_quote_font() -> str:
+
     fonts = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
@@ -370,7 +398,9 @@ def render_reel(
     clip_len = min(CLIP_SECONDS, int(duration))
 
     if clip_len < 10:
-        raise RuntimeError("Durasi sumber terlalu pendek.")
+        raise RuntimeError(
+            "Durasi sumber terlalu pendek."
+        )
 
     if not MUSIC_FILE.exists():
         raise RuntimeError(
@@ -388,7 +418,6 @@ def render_reel(
 
     quote = clean_quote(quote)
 
-    # Pecah kalimat menjadi beberapa baris
     wrapped_lines = textwrap.wrap(
         quote,
         width=27,
@@ -399,7 +428,6 @@ def render_reel(
     if not wrapped_lines:
         wrapped_lines = [quote]
 
-    # Font judul dan font kutipan dipisahkan
     title_font = get_title_font()
     quote_font = get_quote_font()
 
@@ -433,7 +461,6 @@ def render_reel(
 
         line_y = quote_start_y + index * line_step
 
-        # Setiap baris mempunyai posisi tengah sendiri
         line_filter = (
             f"drawtext=fontfile={quote_font}:"
             f"textfile='{line_file.resolve()}':"
@@ -462,9 +489,7 @@ def render_reel(
         "force_original_aspect_ratio=increase,"
         "crop=1080:1920,"
 
-        # ==========================
         # PAPAN JUDUL
-        # ==========================
 
         "drawbox=x=95:y=170:w=890:h=310:"
         "color=0x061B0D@0.68:t=fill,"
@@ -498,9 +523,7 @@ def render_reel(
         "drawbox=x=280:y=430:w=520:h=4:"
         "color=0xF5D76E@1:t=fill,"
 
-        # ==========================
         # PAPAN KUTIPAN
-        # ==========================
 
         "drawbox=x=55:y=570:w=970:h=700:"
         "color=0x061B0D@0.55:t=fill,"
@@ -511,12 +534,10 @@ def render_reel(
         "drawbox=x=85:y=600:w=910:h=640:"
         "color=0xB88A25@1:t=2,"
 
-        # Setiap baris kutipan diratakan ke tengah
+        # SETIAP BARIS KUTIPAN RATA TENGAH
         + quote_overlay + ","
 
-        # ==========================
         # PAPAN PENUTUP
-        # ==========================
 
         "drawbox=x=90:y=1390:w=900:h=190:"
         "color=0x061B0D@0.68:t=fill,"
@@ -593,6 +614,30 @@ def render_reel(
 
 
 # ==================================
+# PEMERIKSAAN RESPONS FACEBOOK
+# ==================================
+
+def check_facebook_response(
+    response: requests.Response,
+    stage: str
+) -> None:
+
+    if response.ok:
+        return
+
+    try:
+        detail = response.json()
+    except ValueError:
+        detail = response.text
+
+    raise RuntimeError(
+        f"Facebook gagal pada tahap {stage}. "
+        f"HTTP {response.status_code}. "
+        f"Detail: {detail}"
+    )
+
+
+# ==================================
 # PUBLIKASI FACEBOOK
 # ==================================
 
@@ -606,6 +651,11 @@ def publish_reel(
         f"{FB_GRAPH_VERSION}/{FB_PAGE_ID}/video_reels"
     )
 
+    print("Memulai proses publikasi Facebook...")
+    print(f"Graph API: {FB_GRAPH_VERSION}")
+
+    # TAHAP 1: MEMULAI UNGGAHAN
+
     start_response = requests.post(
         endpoint,
         data={
@@ -615,25 +665,34 @@ def publish_reel(
         timeout=60,
     )
 
-    if not start_response.ok:
-    raise RuntimeError(
-        "Facebook menolak permintaan awal. "
-        f"Status: {start_response.status_code}. "
-        f"Detail: {start_response.text}"
+    check_facebook_response(
+        start_response,
+        "memulai unggahan"
     )
 
     data = start_response.json()
+
     video_id = data.get("video_id")
     upload_url = data.get("upload_url")
 
     if not video_id or not upload_url:
         raise RuntimeError(
-            f"Meta tidak mengembalikan video_id/upload_url: {data}"
+            "Meta tidak mengembalikan video_id/upload_url. "
+            f"Respons: {data}"
         )
+
+    print(f"ID video Meta: {video_id}")
+
+    # TAHAP 2: MENGIRIM FILE VIDEO
 
     size = video_path.stat().st_size
 
+    print(
+        f"Mengunggah video: {size} byte"
+    )
+
     with video_path.open("rb") as file_handle:
+
         transfer = requests.post(
             upload_url,
             headers={
@@ -646,7 +705,14 @@ def publish_reel(
             timeout=(60, 900),
         )
 
-    transfer.raise_for_status()
+    check_facebook_response(
+        transfer,
+        "mengirim file video"
+    )
+
+    print("File video berhasil dikirim.")
+
+    # TAHAP 3: MENERBITKAN REELS
 
     finish = requests.post(
         endpoint,
@@ -660,7 +726,10 @@ def publish_reel(
         timeout=120,
     )
 
-    finish.raise_for_status()
+    check_facebook_response(
+        finish,
+        "menerbitkan Reel"
+    )
 
     result = finish.json()
 
@@ -668,6 +737,8 @@ def publish_reel(
         raise RuntimeError(
             f"Meta gagal menerbitkan Reel: {result}"
         )
+
+    print("Facebook menerima permintaan publikasi.")
 
     return {
         "video_id": str(video_id),
@@ -734,28 +805,38 @@ def main() -> None:
     print("Audio instrumen dan suara alam sudah ditambahkan.")
 
     if PUBLISH:
+
         published = publish_reel(
             output,
             caption
         )
 
         print(
-            f"Reel dikirim ke Meta. Respons: {published}"
+            f"Respons publikasi Meta: {published}"
         )
 
     else:
+
         print(
             "DRY RUN: video belum diunggah ke Facebook."
         )
 
 
+# ==================================
+# JALANKAN PROGRAM
+# ==================================
+
 if __name__ == "__main__":
+
     try:
         main()
 
     except Exception as exc:
+
         print(
             f"ERROR: {exc}",
             file=sys.stderr
         )
+
         raise
+ a
