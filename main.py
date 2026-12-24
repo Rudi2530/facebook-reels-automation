@@ -615,7 +615,12 @@ def publish_reel(
         timeout=60,
     )
 
-    start_response.raise_for_status()
+    if not start_response.ok:
+    raise RuntimeError(
+        "Facebook menolak permintaan awal. "
+        f"Status: {start_response.status_code}. "
+        f"Detail: {start_response.text}"
+    )
 
     data = start_response.json()
     video_id = data.get("video_id")
