@@ -31,7 +31,7 @@ FB_PAGE_ACCESS_TOKEN = os.getenv(
 FB_GRAPH_VERSION = os.getenv("FB_GRAPH_VERSION", "v27.0").strip()
 
 # Tetap false untuk pengujian
-PUBLISH = os.getenv("PUBLISH", "false").lower() == "true"
+PUBLISH = os.getenv("PUBLISH", "true").lower() == "true"
 
 CLIP_SECONDS = int(os.getenv("CLIP_SECONDS", "25"))
 
